@@ -1,0 +1,285 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ปฏิทินงาน — สำนักส่งเสริมวิชาการและงานทะเบียน</title>
+  <meta name="description" content="Dashboard ปฏิทินงาน สำนักส่งเสริมวิชาการและงานทะเบียน แบ่งตาม 3 ฝ่าย" />
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+
+<!-- ════════════════════════════════════════════
+     FIREBASE CONFIG — แก้ไขค่าตรงนี้
+     ดูวิธีตั้งค่าได้ใน README.md
+     ════════════════════════════════════════════ -->
+<script>
+  // วาง Firebase config ของคุณตรงนี้
+  // ดูวิธีได้ที่ README.md ขั้นตอนที่ 3
+  window.FIREBASE_CONFIG = {
+    apiKey: "AIzaSyCV2lvFTtPCOXn9jHiOwq275VrSAAGd65g",
+  authDomain: "regis-nstru-todo-check-list.firebaseapp.com",
+  databaseURL: "https://regis-nstru-todo-check-list-default-rtdb.asia-southeast1.firebasedatabase.app",
+  projectId: "regis-nstru-todo-check-list",
+  storageBucket: "regis-nstru-todo-check-list.firebasestorage.app",
+  messagingSenderId: "594853534662",
+  appId: "1:594853534662:web:7be6e6b1f42182ed51f0c7",
+  measurementId: "G-VMRRC4X2J8"
+  };
+</script>
+
+<!-- Firebase SDK v10 (compat mode) -->
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
+
+<div class="app-wrapper">
+
+  <!-- LOADING OVERLAY -->
+  <div class="loading-overlay" id="loading-overlay">
+    <div class="spinner"></div>
+    <div class="loading-text">กำลังเชื่อมต่อ Firebase...</div>
+    <div class="loading-sub">โปรดรอสักครู่</div>
+  </div>
+
+  <!-- ═══ HEADER ═══ -->
+  <header class="app-header">
+    <div class="header-inner">
+      <div class="header-brand">
+        <div class="brand-icon">🎓</div>
+        <div class="brand-text">
+          <h1>สำนักส่งเสริมวิชาการและงานทะเบียน</h1>
+          <p>Dashboard ปฏิทินงาน · Academic Calendar To-Do</p>
+        </div>
+      </div>
+      <div class="header-right">
+        <!-- Firebase sync status -->
+        <div class="sync-badge" id="sync-badge">
+          <div class="sync-dot"></div>
+          <span id="sync-text">กำลังเชื่อมต่อ...</span>
+        </div>
+        <div class="current-date-badge" id="current-date-badge">—</div>
+        <button class="btn-add-task" id="btn-add-header">＋ เพิ่มงานใหม่</button>
+      </div>
+    </div>
+  </header>
+
+  <!-- ═══ MAIN ═══ -->
+  <main class="main-content">
+
+    <!-- Setup Banner (แสดงเมื่อ config ยังไม่ถูกตั้งค่า) -->
+    <div class="setup-banner hidden" id="setup-banner">
+      <div class="setup-icon">⚠️</div>
+      <div class="setup-content">
+        <h3>ยังไม่ได้ตั้งค่า Firebase</h3>
+        <p>
+          กรุณาเปิดไฟล์ <strong>index.html</strong> แล้วแก้ไข <code>FIREBASE_CONFIG</code> ด้านบน
+          หรือดูคู่มือแบบละเอียดใน <strong>README.md</strong>
+          — แอปใช้ <strong>localStorage</strong> ชั่วคราวแทนจนกว่าจะตั้งค่า Firebase
+        </p>
+      </div>
+    </div>
+
+    <!-- Summary Cards -->
+    <section class="summary-grid" aria-label="สรุปสถานะงาน">
+      <div class="summary-card">
+        <div class="summary-card-icon all">📊</div>
+        <div class="summary-card-info">
+          <div class="value" id="stat-all">0</div>
+          <div class="label">งานทั้งหมด</div>
+        </div>
+      </div>
+      <div class="summary-card">
+        <div class="summary-card-icon todo">⏳</div>
+        <div class="summary-card-info">
+          <div class="value" id="stat-todo">0</div>
+          <div class="label">รอดำเนินการ</div>
+        </div>
+      </div>
+      <div class="summary-card">
+        <div class="summary-card-icon progress">🔄</div>
+        <div class="summary-card-info">
+          <div class="value" id="stat-progress">0</div>
+          <div class="label">กำลังดำเนินการ</div>
+        </div>
+      </div>
+      <div class="summary-card">
+        <div class="summary-card-icon done">✅</div>
+        <div class="summary-card-info">
+          <div class="value" id="stat-done">0</div>
+          <div class="label">เสร็จแล้ว</div>
+        </div>
+      </div>
+      <div class="summary-card">
+        <div class="summary-card-icon urgent">⚠️</div>
+        <div class="summary-card-info">
+          <div class="value" id="stat-urgent">0</div>
+          <div class="label">ใกล้ครบกำหนด</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Dept Filter Tabs -->
+    <div class="dept-filter-bar" role="tablist">
+      <span class="dept-filter-label">กรองตามฝ่าย:</span>
+      <button class="dept-tab active" data-dept="all" role="tab">
+        <span class="dot" style="background:#4f46e5"></span> ทั้งหมด
+      </button>
+      <button class="dept-tab" data-dept="1" role="tab">
+        <span class="dot" style="background:#7c3aed"></span> งานอำนวยการ
+      </button>
+      <button class="dept-tab" data-dept="2" role="tab">
+        <span class="dot" style="background:#d97706"></span> งานมาตรฐานการศึกษาฯ
+      </button>
+      <button class="dept-tab" data-dept="3" role="tab">
+        <span class="dot" style="background:#2563eb"></span> งานทะเบียนและประมวลผล
+      </button>
+    </div>
+
+    <!-- Panel Grid: Calendar + Task Sidebar -->
+    <div class="panel-grid">
+
+      <!-- Calendar -->
+      <section class="calendar-card" aria-label="ปฏิทิน">
+        <div class="calendar-nav">
+          <button class="cal-nav-btn" id="btn-prev-month" aria-label="เดือนก่อน">◀</button>
+          <div style="display:flex;align-items:center;gap:12px">
+            <span class="cal-month-title" id="cal-month-title">—</span>
+            <button class="cal-today-btn" id="btn-today">วันนี้</button>
+          </div>
+          <button class="cal-nav-btn" id="btn-next-month" aria-label="เดือนถัดไป">▶</button>
+        </div>
+
+        <div class="cal-weekdays">
+          <div class="cal-weekday">อา</div>
+          <div class="cal-weekday">จ</div>
+          <div class="cal-weekday">อ</div>
+          <div class="cal-weekday">พ</div>
+          <div class="cal-weekday">พฤ</div>
+          <div class="cal-weekday">ศ</div>
+          <div class="cal-weekday">ส</div>
+        </div>
+
+        <div class="cal-grid" id="cal-grid" role="grid"></div>
+      </section>
+
+      <!-- Task Panel Sidebar -->
+      <aside class="task-panel">
+        <div class="task-panel-header">
+          <div class="task-panel-date" id="panel-date">—</div>
+          <div class="task-panel-subtitle" id="panel-subtitle">เลือกวันในปฏิทิน</div>
+        </div>
+        <button class="btn-add-panel" id="btn-add-panel">＋ เพิ่มงานในวันนี้</button>
+        <div class="task-list-container" id="task-list" role="list"></div>
+      </aside>
+
+    </div>
+
+    <!-- All Tasks Section -->
+    <section class="all-tasks-section">
+      <div class="section-title">
+        <div class="section-title-icon">🗂️</div>
+        งานทั้งหมดในระบบ
+        <span class="section-count" id="all-tasks-count">0 รายการ</span>
+      </div>
+      <div class="all-tasks-grid" id="all-tasks-grid"></div>
+    </section>
+
+  </main>
+
+  <footer class="app-footer">
+    สำนักส่งเสริมวิชาการและงานทะเบียน &nbsp;·&nbsp; ข้อมูลซิงค์แบบ Real-time ผ่าน Firebase &nbsp;·&nbsp;
+    <span id="footer-sync-time">—</span>
+  </footer>
+
+</div>
+
+<!-- ═══ ADD / EDIT TASK MODAL ═══ -->
+<div class="modal-overlay" id="task-modal" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+  <div class="modal-box">
+    <div class="modal-header">
+      <div class="modal-title" id="modal-title">เพิ่มงานใหม่</div>
+      <button class="btn-close-modal" id="btn-close-modal" aria-label="ปิด">✕</button>
+    </div>
+
+    <form class="modal-body" id="task-form" novalidate>
+      <div class="form-group">
+        <label class="form-label" for="task-name">ชื่องาน <span class="required">*</span></label>
+        <input type="text" class="form-control" id="task-name" placeholder="ระบุชื่องาน..." required />
+      </div>
+
+      <div class="form-group">
+        <label class="form-label" for="task-dept">ฝ่าย <span class="required">*</span></label>
+        <select class="form-control" id="task-dept" required>
+          <option value="" disabled selected>— เลือกฝ่าย —</option>
+          <option value="1">🏛️ งานอำนวยการ</option>
+          <option value="2">📚 งานมาตรฐานการศึกษาและหมวดวิชาศึกษาทั่วไป</option>
+          <option value="3">📋 งานทะเบียนและประมวลผล</option>
+        </select>
+      </div>
+
+      <div class="form-row">
+        <div class="form-group">
+          <label class="form-label" for="task-date">วันที่ <span class="required">*</span></label>
+          <input type="date" class="form-control" id="task-date" required />
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="task-deadline">กำหนดเสร็จ</label>
+          <input type="date" class="form-control" id="task-deadline" />
+        </div>
+      </div>
+
+      <div class="form-group">
+        <label class="form-label" for="task-assignee">ผู้รับผิดชอบ</label>
+        <input type="text" class="form-control" id="task-assignee" placeholder="ชื่อผู้รับผิดชอบ..." />
+      </div>
+
+      <div class="form-group">
+        <label class="form-label" for="task-detail">รายละเอียด</label>
+        <textarea class="form-control" id="task-detail" placeholder="รายละเอียดเพิ่มเติม..."></textarea>
+      </div>
+
+      <div class="form-group">
+        <label class="form-label">สถานะ</label>
+        <div class="status-group">
+          <div class="status-option">
+            <input type="radio" name="status" id="s-todo" value="todo" checked />
+            <label for="s-todo">⏳ รอดำเนินการ</label>
+          </div>
+          <div class="status-option">
+            <input type="radio" name="status" id="s-inprogress" value="inprogress" />
+            <label for="s-inprogress">🔄 กำลังดำเนินการ</label>
+          </div>
+          <div class="status-option">
+            <input type="radio" name="status" id="s-done" value="done" />
+            <label for="s-done">✅ เสร็จแล้ว</label>
+          </div>
+        </div>
+      </div>
+    </form>
+
+    <div class="modal-footer">
+      <button class="btn-cancel" id="btn-cancel-modal" type="button">ยกเลิก</button>
+      <button class="btn-save" type="submit" form="task-form">💾 บันทึกงาน</button>
+    </div>
+  </div>
+</div>
+
+<!-- ═══ CONFIRM DELETE DIALOG ═══ -->
+<div class="confirm-overlay" id="confirm-dialog" role="alertdialog" aria-modal="true">
+  <div class="confirm-box">
+    <div class="confirm-icon">🗑️</div>
+    <div class="confirm-title">ยืนยันการลบ</div>
+    <div class="confirm-msg" id="confirm-msg">คุณต้องการลบงานนี้ใช่หรือไม่?</div>
+    <div class="confirm-actions">
+      <button class="btn-confirm-cancel" id="btn-confirm-cancel">ยกเลิก</button>
+      <button class="btn-confirm-ok"     id="btn-confirm-ok">ลบงาน</button>
+    </div>
+  </div>
+</div>
+
+<!-- ═══ TOAST ═══ -->
+<div class="toast-container" id="toast-container" aria-live="polite"></div>
+
+<script src="app.js"></script>
+</body>
+</html>
